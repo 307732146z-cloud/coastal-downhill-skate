@@ -1,53 +1,88 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#78bce8"><title>Coastal Downhill — Skate</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#7dbfe8;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 8px #142c36a8;font-weight:800}.top{display:flex;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 16px) 16px 0}.pill{background:linear-gradient(180deg,#153e59b8,#102e49b8);border:1px solid #ffffff65;border-radius:30px;padding:9px 15px;font-size:15px;box-shadow:0 4px 16px #092c4240;backdrop-filter:blur(8px)}#hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 24px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;background:#102f43b8;border:1px solid #ffffff55;padding:10px 17px;border-radius:30px;backdrop-filter:blur(8px)}#start,#gameover{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#173e5830,#09243b8a);color:white;text-align:center}#gameover{display:none}#panel{background:#102f43c9;border:1px solid #ffffff65;border-radius:24px;padding:26px 28px;max-width:88%;backdrop-filter:blur(14px);box-shadow:0 18px 60px #0a253955}h1{font-size:26px;letter-spacing:1.5px;margin:0 0 8px}#panel p,#gameover p{font-size:14px;line-height:1.7;color:#e2f2f7}button{border:0;border-radius:30px;background:linear-gradient(135deg,#ff9b43,#ed4d2b);color:white;font-weight:900;font-size:17px;padding:14px 36px;margin-top:10px;box-shadow:0 8px 24px #d64e2b55}#loading{position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;text-shadow:0 2px 8px #234}
-</style></head><body><div id="game"></div><div id="loading">正在加载海岸公路…</div><div id="hud"><div class="top"><div class="pill">🏁 <span id="score">0000</span></div><div class="pill">⚡ <span id="speed">48</span> km/h</div></div><div id="hint">按住屏幕左右滑动，控制滑板方向</div></div>
-<div id="start"><div id="panel"><h1>COASTAL DOWNHILL</h1><p>沿着海岸山路一路俯冲<br>左右滑动躲避路障，收集金币</p><button id="play">开始滑行</button></div></div><div id="gameover"><div id="panel"><h1>滑行结束</h1><p>本次得分：<b id="finalscore">0</b></p><button id="again">再来一次</button></div></div>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const root=document.querySelector('#game'),scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc8ec);scene.fog=new THREE.Fog(0x9bcde6,115,520);
-const camera=new THREE.PerspectiveCamera(57,innerWidth/innerHeight,.1,1100);camera.position.set(0,5,13);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdff3ff,0x56704b,2.0));const sun=new THREE.DirectionalLight(0xfff0d7,3.1);sun.position.set(-90,140,65);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.bias=-.0002;scene.add(sun);
-const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-// Painted sky clouds: soft, distant cloud clusters above the ocean horizon.
-const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.88});for(let i=0;i<44;i++){let g=new THREE.Group();let x=(Math.random()-.5)*620,z=-280-Math.random()*330,y=62+Math.random()*52;for(let j=0;j<4;j++){let s=5+Math.random()*9;let puff=new THREE.Mesh(new THREE.SphereGeometry(s,12,9),cloudMat);puff.scale.y=.35;puff.position.set((Math.random()-.5)*13,(Math.random()-.5)*3,(Math.random()-.5)*5);g.add(puff)}g.position.set(x,y,z);scene.add(g)}
-// Deep blue sea and distant coastal headlands.
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(1800,1400),new THREE.MeshStandardMaterial({color:0x087da9,roughness:.34,metalness:.12}));sea.rotation.x=-Math.PI/2;sea.position.set(0,-15,-300);scene.add(sea);
-function hill(x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.IcosahedronGeometry(1,3),mat(color));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.receiveShadow=true;scene.add(m);return m}
-for(let i=0;i<34;i++){let side=i%2?1:-1;hill(side*(75+Math.random()*170),-8+Math.random()*9,-120-Math.random()*480,35+Math.random()*70,18+Math.random()*45,45+Math.random()*90,[0x3c7650,0x477d54,0x638c5b][i%3])}
-// Winding downhill road. Coordinates are sampled in world space for all props and collision tests.
-const pathPoints=[];for(let i=0;i<=160;i++){let z=115-i*4.8;let x=Math.sin(i*.055)*21+Math.sin(i*.018)*29+Math.sin(i*.12)*4;let y=2.2-i*.045+Math.sin(i*.035)*1.2;pathPoints.push(new THREE.Vector3(x,y,z))}const roadCurve=new THREE.CatmullRomCurve3(pathPoints);const roadWidth=11.5;
-function roadAt(t,offset=0){t=THREE.MathUtils.clamp(t,0,1);let p=roadCurve.getPointAt(t),tan=roadCurve.getTangentAt(t);let right=new THREE.Vector3(-tan.z,0,tan.x).normalize();p.addScaledVector(right,offset);return p}
-// road surface with subtle asphalt grain
-function asphaltTexture(){let c=document.createElement('canvas');c.width=512;c.height=512;let x=c.getContext('2d');x.fillStyle='#55595a';x.fillRect(0,0,512,512);for(let i=0;i<18000;i++){let v=65+Math.random()*65;x.fillStyle=`rgba(${v},${v},${v},${Math.random()*.18})`;x.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2)}let t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,32);t.colorSpace=THREE.SRGBColorSpace;return t}
-const roadVerts=[],roadUV=[],roadIdx=[],steps=1100;for(let i=0;i<=steps;i++){let t=i/steps,p=roadAt(t),tan=roadCurve.getTangentAt(t),right=new THREE.Vector3(-tan.z,0,tan.x).normalize();for(let j=0;j<2;j++){let q=p.clone().addScaledVector(right,(j?1:-1)*roadWidth/2);q.y+=.045;roadVerts.push(q.x,q.y,q.z);roadUV.push(j,i/steps*34)}}for(let i=0;i<steps;i++){let a=i*2;roadIdx.push(a,a+2,a+1,a+1,a+2,a+3)}let rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(roadVerts,3));rg.setAttribute('uv',new THREE.Float32BufferAttribute(roadUV,2));rg.setIndex(roadIdx);rg.computeVertexNormals();let road=new THREE.Mesh(rg,new THREE.MeshStandardMaterial({map:asphaltTexture(),roughness:1,side:THREE.DoubleSide}));road.receiveShadow=true;scene.add(road);
-// Pale road shoulders and occasional edge reflectors.
-for(let s of [-1,1]){let pts=[];for(let i=0;i<=500;i++){let p=roadAt(i/500,s*(roadWidth/2+.22));p.y+=.08;pts.push(p)}let line=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),500,.075,5,false),mat(0xc8c9b9));scene.add(line)}
-for(let i=0;i<110;i++){let t=.025+i*.0085,p=roadAt(t,0),dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,.85),mat(0xe6e0cb));dash.position.copy(p);dash.position.y+=.09;let tan=roadCurve.getTangentAt(t);dash.rotation.y=Math.atan2(-tan.x,-tan.z);scene.add(dash)}
-// Rolling green terrain mesh around the road, with gentle ridges and a coastal drop-off.
-function terrainHeight(x,z){let ridge=Math.sin(x*.018+z*.008)*4+Math.cos(z*.014-x*.009)*3;let shoulder=Math.max(0,1-Math.abs(x)/155);return -1.2+ridge+shoulder*2.2}
-const terrainGeo=new THREE.PlaneGeometry(520,850,130,210);terrainGeo.rotateX(-Math.PI/2);let pos=terrainGeo.attributes.position;for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i)-150;pos.setY(i,terrainHeight(x,z))}terrainGeo.computeVertexNormals();let terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({color:0x5c984e,roughness:1,vertexColors:false}));terrain.position.z=-150;terrain.receiveShadow=true;scene.add(terrain);
-// Layered coastal slopes and green headlands frame the road.
-for(let side of [-1,1])for(let i=0;i<16;i++){let z=70-i*33,x=side*(32+Math.random()*45);hill(x,-4+Math.random()*5,z,12+Math.random()*22,5+Math.random()*12,18+Math.random()*28,[0x4a824b,0x5d9650,0x729d58][i%3])}
-// Natural broadleaf trees: irregular crowns, multiple foliage clusters, varied scale.
-const trunkMat=mat(0x654832),leafMats=[mat(0x285b35),mat(0x356e3c),mat(0x477e42),mat(0x527f45)];function makeTree(x,y,z,s){let g=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.27*s,2.9*s,9),trunkMat);trunk.position.y=1.45*s;trunk.castShadow=true;g.add(trunk);for(let k=0;k<5;k++){let r=(1.0+Math.random()*.65)*s, crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),leafMats[Math.floor(Math.random()*leafMats.length)]);crown.scale.set(r,r*(1.0+Math.random()*.35),r*.9);crown.position.set((Math.random()-.5)*1.2*s,(2.8+Math.random()*1.15)*s,(Math.random()-.5)*.9*s);crown.castShadow=true;crown.receiveShadow=true;g.add(crown)}g.position.set(x,y,z);scene.add(g);return g}
-for(let i=0;i<170;i++){let t=Math.random(),side=Math.random()<.5?-1:1,off=roadWidth/2+5+Math.random()*32,p=roadAt(t,side*off),s=.7+Math.random()*1.8;makeTree(p.x,terrainHeight(p.x,p.z),p.z,s)}
-// Low bushes and rocks add detail near the verge.
-for(let i=0;i<180;i++){let t=Math.random(),side=Math.random()<.5?-1:1,p=roadAt(t,side*(roadWidth/2+2+Math.random()*13));let bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.7+Math.random()*1.2,1),leafMats[i%4]);bush.scale.y=.55;bush.position.set(p.x,terrainHeight(p.x,p.z)+.45,p.z);bush.castShadow=true;scene.add(bush)}
-// Rider and skateboard, placed on the road centerline in a low downhill stance.
-const rider=new THREE.Group();scene.add(rider);const skin=mat(0xc58c69),shirt=mat(0xe7e5d9),shorts=mat(0x27333a),shoe=mat(0x202528),deck=mat(0xd9412c,.48),wheelMat=mat(0x17191b),metal=mat(0xb9b7aa);function box(parent,sz,m,p){let o=new THREE.Mesh(new THREE.BoxGeometry(...sz),m);o.position.set(...p);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-let deckMesh=box(rider,[.72,.13,1.72],deck,[0,.22,0]);let grip=box(rider,[.62,.018,1.48],mat(0x242a2a),[0,.294,0]);for(let z of [-.55,.55]){let truck=box(rider,[.55,.09,.12],metal,[0,.12,z]);for(let x of [-.34,.34]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.075,16),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.08,z);w.castShadow=true;rider.add(w)}}
-let body=box(rider,[.58,.46,.35],shirt,[0,.83,-.12]);body.rotation.x=-.36;let hip=box(rider,[.5,.28,.4],shorts,[0,.56,.16]);for(let s of [-1,1]){let thigh=box(rider,[.2,.42,.24],shorts,[s*.2,.42,.3]);thigh.rotation.x=-.35;let arm=box(rider,[.15,.55,.17],shirt,[s*.42,.8,-.1]);arm.rotation.z=s*.45;arm.rotation.x=-.25;let hand=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),skin);hand.position.set(s*.55,.55,-.28);rider.add(hand)}let head=new THREE.Mesh(new THREE.SphereGeometry(.2,18,14),skin);head.position.set(0,1.13,-.42);head.castShadow=true;rider.add(head);let hair=new THREE.Mesh(new THREE.SphereGeometry(.205,16,12),mat(0x4b3327));hair.scale.set(1,.55,1);hair.position.set(0,1.23,-.4);rider.add(hair);
-// Soft contact shadow below the board.
-const shadowTex=(()=>{let c=document.createElement('canvas');c.width=c.height=128;let x=c.getContext('2d'),g=x.createRadialGradient(64,64,5,64,64,62);g.addColorStop(0,'rgba(0,0,0,.42)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();let shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.3),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
-// Pickups and barriers are attached to road coordinates and recycled by progress.
-const objects=[];function spawn(t,off,type){let p=roadAt(t,off),mesh;if(type==='coin'){mesh=new THREE.Mesh(new THREE.TorusGeometry(.38,.105,10,24),mat(0xffd34e,.35));mesh.position.copy(p);mesh.position.y+=1.1;mesh.rotation.y=Math.PI/2}else{mesh=new THREE.Mesh(new THREE.BoxGeometry(1.0,.9,.85),mat(0xe67c35));mesh.position.copy(p);mesh.position.y+=.48;mesh.castShadow=true}scene.add(mesh);objects.push({t,off,type,mesh,used:false})}for(let i=0;i<46;i++){let t=.08+i*.018;spawn(t,(Math.random()-.5)*6.8,'coin');if(i%5===3)spawn(t+.006,(Math.random()<.5?-1:1)*4.05,'block')}
-let active=false,progress=.02,lateral=0,target=0,score=0,speed=52,last=performance.now(),pointer=null;function reset(){active=true;progress=.02;lateral=0;target=0;score=0;speed=52;objects.forEach(o=>{o.used=false;o.mesh.visible=true});document.querySelector('#start').style.display='none';document.querySelector('#gameover').style.display='none'}function end(){active=false;document.querySelector('#finalscore').textContent=score;document.querySelector('#gameover').style.display='grid'}document.querySelector('#play').onclick=reset;document.querySelector('#again').onclick=reset;
-function setTarget(x){target=THREE.MathUtils.clamp(x,-roadWidth*.39,roadWidth*.39)}let lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{pointer=e.pointerId;lastX=e.clientX;renderer.domElement.setPointerCapture(pointer)});renderer.domElement.addEventListener('pointermove',e=>{if(pointer===e.pointerId){let dx=(e.clientX-lastX)/innerWidth;setTarget(target+dx*roadWidth*2.4);lastX=e.clientX}});function release(e){if(pointer===e.pointerId)pointer=null}renderer.domElement.addEventListener('pointerup',release);renderer.domElement.addEventListener('pointercancel',()=>pointer=null);addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')setTarget(target-.8);if(e.key==='ArrowRight'||e.key==='d')setTarget(target+.8)});
-function animate(now){requestAnimationFrame(animate);let dt=Math.min(.04,(now-last)/1000);last=now;if(active){progress+=dt*(speed/2050);if(progress>.91){progress=.08;objects.forEach(o=>{o.used=false;o.mesh.visible=true})}lateral+=(target-lateral)*Math.min(1,dt*5.5);let p=roadAt(progress,lateral),tan=roadCurve.getTangentAt(progress);rider.position.set(p.x,p.y+.09,p.z);rider.rotation.y=Math.atan2(-tan.x,-tan.z)-lateral*.018;rider.rotation.z=THREE.MathUtils.clamp((target-lateral)*-.045,-.16,.16);shadow.position.set(p.x,p.y+.025,p.z);let camPos=new THREE.Vector3(p.x-tan.x*1.2,p.y+5.4,p.z+10.8);camera.position.lerp(camPos,1-Math.pow(.001,dt));let look=p.clone().add(new THREE.Vector3(tan.x*1.2,-.3,tan.z*18));camera.lookAt(look);
-for(let o of objects){if(o.used)continue;let op=roadAt(o.t,o.off);o.mesh.visible=o.t>progress-.012;if(o.t<progress+.012&&o.t>progress-.008&&Math.abs(o.off-lateral)<(o.type==='coin'?1.25:1.05)){o.used=true;o.mesh.visible=false;if(o.type==='coin')score+=100;else end()}}
-score+=Math.floor(dt*3);document.querySelector('#score').textContent=String(score).padStart(4,'0');document.querySelector('#speed').textContent=Math.round(speed+Math.abs(target-lateral)*.4)}renderer.render(scene,camera)}requestAnimationFrame(animate);document.querySelector('#loading').style.display='none';
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-</script></body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#082339">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>沿海速降 · Coast Rush</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preload" as="image" href="coast.webp">
+<link rel="stylesheet" href="game.css?v=2">
+</head>
+<body data-screen="home">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="s-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="s-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="s-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="s-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+<symbol id="s-pause" viewBox="0 0 24 24"><path d="M7.75 5.5v13M16.25 5.5v13" stroke-width="4.5"/></symbol>
+<symbol id="s-play" viewBox="0 0 24 24"><path d="M6 4.8q0-2.2 2-.96l12 7q2 1.16 0 2.32l-12 7q-2 1.24-2-1Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="s-flag" viewBox="0 0 24 24"><path d="M4 21V4m0 1Q8 3 12 5t8 0v10q-4 2-8 0t-8 0" /><path d="M5 5h3v4H5Zm3 4h4v5H8Zm4-3 4 1v4l-4-1Zm4 5h4v4h-4Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="s-back" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3Z"/></symbol>
+<symbol id="s-replay" viewBox="0 0 24 24"><path d="M3.5 11a8.5 8.5 0 1 1 1.3 6M3.5 4v7h7"/></symbol>
+<symbol id="s-touch" viewBox="0 0 24 24"><path d="M9 14V6a1.6 1.6 0 0 1 3.2 0v5.5-1.2a1.6 1.6 0 0 1 3.2 0v1.2a1.6 1.6 0 0 1 3.2.1v.6a1.55 1.55 0 0 1 3 0V15c0 3-2 5-3.6 6H11L5 15a1.8 1.8 0 0 1 2.6-2.5L9 14ZM3 6h3M16 6h4"/></symbol>
+</svg>
+<video id="movie" playsinline webkit-playsinline muted preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+<canvas id="ambient" width="40" height="68" aria-hidden="true"></canvas>
+<main id="game" aria-label="沿海速降滑板游戏">
+  <div id="field">
+    <img id="poster" class="plate" src="coast.webp" alt="滑手踩着红色长板，正要沿海边山路下滑" draggable="false">
+    <canvas id="scene" class="plate" width="720" height="1288" aria-label="长按底部左转键或右转键，松开回到原路线"></canvas>
+    <div class="shade"></div>
+    <div id="brand"><h1><img src="title.svg" alt="沿海速降 Coast Rush" draggable="false"></h1></div>
+    <aside id="hud" hidden>
+      <div class="lap"><span id="counter">1 / 8</span><div id="checkpoints"></div></div>
+      <div id="cue"><svg viewBox="0 0 54 34" aria-hidden="true"><path fill="currentColor" d="M0 17 16 1H29L13 17 29 33H16ZM24 17 40 1H53L37 17 53 33H40Z"/></svg><strong id="turn">向左压弯</strong><div class="meter"><div id="hold"></div></div></div>
+      <div id="verdict" aria-live="polite"></div>
+    </aside>
+    <div id="msg" role="status" hidden></div>
+  </div>
+  <nav id="toolbar" aria-label="游戏控制">
+    <button id="sound" class="round" aria-label="开启原声" title="开启原声" aria-pressed="false"><svg><use href="#s-muted"/></svg></button>
+    <button id="full" class="round" aria-label="全屏" title="全屏"><svg><use href="#s-expand"/></svg></button>
+    <button id="pause" class="round" aria-label="暂停" title="暂停" hidden><svg><use href="#s-pause"/></svg></button>
+  </nav>
+  <div id="steering" role="group" aria-label="转向控制" hidden>
+    <button id="left" class="steer" aria-label="左转" aria-keyshortcuts="ArrowLeft A" type="button">
+      <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M23 3 10 16l13 13M38 3 25 16l13 13"/></svg>
+    </button>
+    <button id="right" class="steer" aria-label="右转" aria-keyshortcuts="ArrowRight D" type="button">
+      <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M25 3 38 16 25 29M10 3l13 13-13 13"/></svg>
+    </button>
+  </div>
+  <div id="start">
+    <div class="choices">
+      <button id="free" class="btn primary"><svg><use href="#s-play"/></svg>自由滑行</button>
+      <button id="race" class="btn dark"><svg><use href="#s-flag"/></svg>弯道挑战</button>
+    </div>
+    <p class="hint"><span class="touch"><svg><use href="#s-touch"/></svg>按住底部方向键转向，松开回正</span><span class="keyboard"><kbd>A</kbd><kbd>D</kbd> 或方向键转向<i></i>空格暂停</span></p>
+  </div>
+  <section id="modal" aria-labelledby="heading" hidden>
+    <div class="sheet">
+      <span id="kicker">COAST RUSH</span>
+      <h2 id="heading">已暂停</h2>
+      <p id="desc"></p>
+      <div id="steerSettings" hidden>
+        <span id="sensitivityLabel">转向灵敏度</span>
+        <div role="group" aria-labelledby="sensitivityLabel" id="sensitivity">
+          <button type="button" data-level="0" aria-pressed="false">轻柔</button>
+          <button type="button" data-level="1" aria-pressed="true">标准</button>
+          <button type="button" data-level="2" aria-pressed="false">灵敏</button>
+        </div>
+      </div>
+      <button id="go" class="btn primary"><svg><use href="#s-play"/></svg><span>继续滑行</span></button>
+      <div class="row">
+        <button id="retry" class="minor"><svg><use href="#s-replay"/></svg>重新开始</button>
+        <button id="home" class="minor"><svg><use href="#s-back"/></svg>回到首页</button>
+      </div>
+    </div>
+  </section>
+  <div id="wait" hidden><div class="spinner"></div><span id="waitText">准备滑道…</span></div>
+</main>
+<img src="credit.png" id="credit" hidden alt="">
+<script src="track.js"></script>
+<script src="game.js?v=2"></script>
+</body>
+</html>
